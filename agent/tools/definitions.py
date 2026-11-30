@@ -127,5 +127,59 @@ ASK_USER_TOOL = {
     },
 }
 
+CREATE_APPOINTMENT_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "create_appointment",
+        "description": (
+            "Create a new calendar appointment for a specific "
+            "date and time. Use this tool when the user asks "
+            "to schedule, create or block calendar time. "
+            "The appointment is saved to a local calendar file. "
+            "If required appointment details are missing, "
+            "use ask_user to obtain them before calling this tool."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string",
+                    "description": (
+                        "Start date in YYYY-MM-DD format."
+                    ),
+                },
+                "start": {
+                    "type": "string",
+                    "description": (
+                        "Start time in HH:MM format, e.g. '17:00'."
+                    ),
+                },
+                "end": {
+                    "type": "string",
+                    "description": (
+                        "End time in HH:MM format, e.g. '18:00'. At midnight "
+                        "use '00:00' with the following day as end_date."
+                    ),
+                },
+                "end_date": {
+                    "type": "string",
+                    "description": (
+                        "End date in YYYY-MM-DD format. Provide it whenever "
+                        "the appointment ends on a different day. For example, "
+                        "an hour starting at 23:00 on 2026-10-29 ends at "
+                        "00:00 on 2026-10-30. Omit for a same-day appointment."
+                    ),
+                },
+                "title": {
+                    "type": "string",
+                    "description": (
+                        "Short title describing the appointment."
+                    ),
+                },
+            },
+            "required": ["date", "start", "end", "title"],
+        },
+    },
+}
 
-ALL_TOOLS = [CALENDAR_TOOL, WEATHER_TOOL, TRANSIT_TOOL, ASK_USER_TOOL]
+ALL_TOOLS = [CALENDAR_TOOL, WEATHER_TOOL, TRANSIT_TOOL, ASK_USER_TOOL, CREATE_APPOINTMENT_TOOL]

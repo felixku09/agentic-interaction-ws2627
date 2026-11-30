@@ -2,6 +2,7 @@
 
 import json
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 
 def now_iso() -> str:
@@ -16,6 +17,7 @@ def log_event(log_path: Path, run_id: str, event: str, model: str,
         "ts": now_iso(),
         "run_id": run_id,
         "event": event,
+        "condition": os.getenv("CONDITION"),
         "tool": tool,
         "args": args,
         "ok": bool(ok),

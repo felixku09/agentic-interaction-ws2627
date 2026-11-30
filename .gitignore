@@ -9,3 +9,4 @@ __pycache__/
 
 # Each run creates a JSONL log, which remains local
 logs/
+var/

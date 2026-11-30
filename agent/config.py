@@ -31,3 +31,17 @@ def load_settings() -> dict:
         "DATA_BASE_URL": os.environ["DATA_BASE_URL"],
         "AGENT_MAX_STEPS": max_steps,
     }
+
+def get_condition() -> str:
+    """Read and validate the execution condition."""
+
+    condition = os.getenv("CONDITION")
+
+    if condition not in ("preview", "direct"):
+        raise ValueError(
+            "Invalid CONDITION. "
+            "Set CONDITION=preview or CONDITION=direct."
+        )
+
+    return condition
+

@@ -4,9 +4,10 @@ import json
 import time
 from datetime import datetime
 from pathlib import Path
+
 from openai import OpenAI
 
-from .config import load_settings
+from .config import load_settings, get_condition
 from .event_log import log_event
 from .model_client import call_model_with_rate_limit
 from .prompts import initial_messages
@@ -21,6 +22,9 @@ def run_agent(question: str, log_path: Path, run_id: str, model: str) -> str:
     settings = load_settings()
     model = settings["MODEL"]
     max_steps = settings["AGENT_MAX_STEPS"]
+
+    # Read and validate execution condition before contacting the model.
+    condition = get_condition()
 
     client = OpenAI(
         api_key=settings["OPENAI_API_KEY"],
@@ -77,9 +81,31 @@ def run_agent(question: str, log_path: Path, run_id: str, model: str) -> str:
                 duration_ms=model_duration_ms,
                 step=step,
             )
+
             start_tool = time.perf_counter()
+
+            # The executor notifies the loop whenever a preview approval is
+            # requested, granted, or denied. The loop owns the log metadata.
+            def log_approval(event, tool, args):
+                log_event(
+                    log_path,
+                    run_id,
+                    event,
+                    model,
+                    tool=tool,
+                    args=args,
+                    ok=(event != "approval_denied"),
+                    step=step,
+                )
+
             try:
-                result = execute_tool(tool_name, arguments, settings["DATA_BASE_URL"])
+                result = execute_tool(
+                    tool_name,
+                    arguments,
+                    settings["DATA_BASE_URL"],
+                    condition,
+                    approval_logger=log_approval,
+                )
             except Exception as exc:
                 # A single failed tool must not stop the complete run.
                 result = {"status": "error", "error": str(exc)}
