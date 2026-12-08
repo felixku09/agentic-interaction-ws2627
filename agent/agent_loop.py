@@ -15,9 +15,19 @@ from .tools.definitions import ALL_TOOLS
 from .tools.executor import execute_tool
 
 
-def run_agent(question: str, log_path: Path, run_id: str, model: str) -> str:
+#6: Die Agent Loop akzeptiert zusaetzlich die Herkunft der Aufgabe und das ausloesende Signal.
+#6: Bei normalen Benutzeranfragen bleiben die bisherigen Aufrufe dank der Standardwerte gueltig.
+def run_agent(
+    question: str,
+    log_path: Path,
+    run_id: str,
+    model: str,
+    *,
+    origin: str = "requested",
+    signal: dict | None = None,
+) -> str:
     """Run the agent until it finishes or reaches the step limit."""
-    # Keep the same public signature as the original implementation.
+    #6: Die ersten vier Parameter behalten ihre bisherige Bedeutung; origin/signal sind optional.
     # As before, the MODEL configuration determines the model actually used.
     settings = load_settings()
     model = settings["MODEL"]
@@ -34,7 +44,17 @@ def run_agent(question: str, log_path: Path, run_id: str, model: str) -> str:
     today = datetime.now().astimezone().date()
     messages = initial_messages(question, today)
 
-    log_event(log_path, run_id, "user_task", model, args={"question": question})
+    #6: Im ersten Log-Eintrag erkennen wir eine manuelle oder getriggerte Aufgabe.
+    #6: Bei einem Trigger wird ausserdem das konkrete Signal gespeichert.
+    log_event(
+        log_path,
+        run_id,
+        "user_task",
+        model,
+        args={"question": question},
+        origin=origin,
+        signal=signal,
+    )
 
     # One loop iteration = one agent model step. Network retries stay inside that step.
     for step in range(1, max_steps + 1):
