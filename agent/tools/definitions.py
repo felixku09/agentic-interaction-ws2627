@@ -182,4 +182,43 @@ CREATE_APPOINTMENT_TOOL = {
     },
 }
 
-ALL_TOOLS = [CALENDAR_TOOL, WEATHER_TOOL, TRANSIT_TOOL, ASK_USER_TOOL, CREATE_APPOINTMENT_TOOL]
+
+#7: Tool zum Auflisten aller Notizen.
+LIST_NOTES_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "list_notes",
+        "description": "List all available notes with their IDs and titles.",
+        "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+#7: Tool zum Lesen einer einzelnen Notiz.
+GET_NOTE_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "get_note",
+        "description": "Read the complete Markdown content of a note by its ID.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "note_id": {
+                    "type": "string",
+                    "description": "The note ID returned by list_notes.",
+                },
+            },
+            "required": ["note_id"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+ALL_TOOLS = [CALENDAR_TOOL, WEATHER_TOOL, TRANSIT_TOOL, ASK_USER_TOOL, CREATE_APPOINTMENT_TOOL,LIST_NOTES_TOOL,
+    GET_NOTE_TOOL]

@@ -152,3 +152,58 @@ def get_transit(from_city: str, to_city: str, date: str, base_url: str) -> dict:
             "status": "error",
             "error": f"Could not read transit: {type(exc).__name__}"
         }
+
+    
+#7: Liest die Liste aller verfuegbaren Notizen.
+def list_notes(base_url: str) -> dict:
+    url = f"{base_url.rstrip('/')}/notes/index.json"
+
+    #7: JSON-Notizindex ueber die konfigurierte Datenquelle abrufen.
+    with urlopen(url, timeout=15) as response:
+        data = json.load(response)
+
+    if not isinstance(data, dict) or not isinstance(data.get("notes"), list):
+        raise ValueError("Invalid notes index.")
+
+    return data
+
+
+#7: Liest den vollstaendigen Inhalt einer Notiz anhand ihrer ID.
+def get_note(note_id: str, base_url: str) -> dict:
+
+    #7: Zuerst den Index laden, um die Notiz eindeutig zu finden.
+    index = list_notes(base_url)
+
+    note = next(
+        (n for n in index["notes"] if isinstance(n, dict)
+         and n.get("id") == note_id),
+        None,
+    )
+
+    if note is None:
+        return {
+            "status": "not_found",
+            "id": note_id,
+        }
+
+    #7: Nur bekannte Markdown-Pfade aus dem Notizverzeichnis erlauben.
+    path = note.get("path", "")
+    if not isinstance(path, str) or not re.fullmatch(
+        r"notes/[A-Za-z0-9_-]+\.md", path
+    ):
+        raise ValueError("Invalid note path.")
+
+    #7: Die eigentliche Notiz ist eine Markdown-Datei, kein JSON.
+    url = f"{base_url.rstrip('/')}/{path}"
+
+    with urlopen(url, timeout=15) as response:
+        content = response.read().decode("utf-8-sig")
+
+    #7: Metadaten und vollstaendigen Markdown-Text zurueckgeben.
+    return {
+        "id": note_id,
+        "title": note["title"],
+        "date": note["date"],
+        "content": content,
+    }
+

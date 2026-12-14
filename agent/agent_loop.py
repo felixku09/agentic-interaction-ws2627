@@ -13,7 +13,7 @@ from .model_client import call_model_with_rate_limit
 from .prompts import initial_messages
 from .tools.definitions import ALL_TOOLS
 from .tools.executor import execute_tool
-
+from .safeguards import filter_tool_result
 
 #6: Die Agent Loop akzeptiert zusaetzlich die Herkunft der Aufgabe und das ausloesende Signal.
 #6: Bei normalen Benutzeranfragen bleiben die bisherigen Aufrufe dank der Standardwerte gueltig.
@@ -56,6 +56,9 @@ def run_agent(
         signal=signal,
     )
 
+    #7: Maximal drei aufeinanderfolgende leere Modellantworten zulassen.
+    consecutive_empty_responses = 0
+
     # One loop iteration = one agent model step. Network retries stay inside that step.
     for step in range(1, max_steps + 1):
         start = time.perf_counter()
@@ -72,19 +75,59 @@ def run_agent(
         assistant_message = response.choices[0].message
         messages.append(assistant_message)
         calls = assistant_message.tool_calls or []
-
+   
         if not calls:
             answer = assistant_message.content
-            if not answer:
-                raise RuntimeError("The model returned no final answer.")
+
+            #7: Leere oder fehlende Modellantworten erkennen.
+            if not isinstance(answer, str) or not answer.strip():
+
+                #7: Die leere Assistentennachricht aus dem Verlauf entfernen.
+                messages.pop()
+
+                #7: Anzahl aufeinanderfolgender leerer Antworten erhoehen.
+                consecutive_empty_responses += 1
+
+                #7: Grund fuer die leere Antwort protokollieren.
+                finish_reason = response.choices[0].finish_reason
+
+                log_event(
+                    log_path,
+                    run_id,
+                    "empty_model_response",
+                    model,
+                    step=step,
+                    finish_reason=finish_reason,
+                    attempt=consecutive_empty_responses,
+                    duration_ms=model_duration_ms,
+                )
+
+                #7: Nach drei erfolglosen Versuchen abbrechen.
+                if consecutive_empty_responses >= 3:
+                    raise RuntimeError(
+                        "The model returned no final answer after 3 attempts "
+                        f"(last finish_reason: {finish_reason})."
+                    )
+
+                #7: Naechsten Modellaufruf versuchen.
+                continue
+
+            #7: Eine gueltige finale Antwort wurde geliefert.
             log_event(
-                log_path, run_id, "final", model,
+                log_path,
+                run_id,
+                "final",
+                model,
                 duration_ms=model_duration_ms,
                 answer=answer,
                 steps=step,
                 reason="completed",
             )
             return answer
+
+        #7: Ein Tool-Aufruf ist eine gueltige Modellreaktion.
+        #7: Deshalb den Zaehler fuer leere Antworten zuruecksetzen.
+        consecutive_empty_responses = 0
 
         for call in calls:
             tool_name = call.function.name
@@ -129,6 +172,23 @@ def run_agent(
             except Exception as exc:
                 # A single failed tool must not stop the complete run.
                 result = {"status": "error", "error": str(exc)}
+
+            #7: Jedes Tool-Ergebnis pruefen, bevor es das Sprachmodell erhaelt.
+            #7: Der Filter entfernt verdaechtige Textabschnitte.
+            result, blocked = filter_tool_result(result)
+
+            #7: Fuer jeden entfernten Abschnitt einen eigenen Logeintrag erstellen.
+            for finding in blocked:
+                log_event(
+                    log_path,
+                    run_id,
+                    "guard_block",
+                    model,
+                    tool=tool_name,               #7: Welches Tool lieferte den Text?
+                    reason=finding["reason"],     #7: Warum wurde er blockiert?
+                    removed=finding["removed"],   #7: Welcher Abschnitt wurde entfernt?
+                    step=step,
+                )
 
             tool_duration_ms = (time.perf_counter() - start_tool) * 1000
             log_event(

@@ -6,7 +6,8 @@ from .approval import request_approval
 from .policy import is_irreversible
 from .actions import create_appointment
 from .data import get_calendar, get_weather, get_transit
-
+#7: Neue lesende Notizfunktionen.
+from .data import list_notes, get_note
 
 def _execute_tool_unchecked(tool_name: str, arguments: dict, base_url: str) -> dict:
     """Execute a named tool. Validation errors are handled by the agent loop."""
@@ -32,10 +33,19 @@ def _execute_tool_unchecked(tool_name: str, arguments: dict, base_url: str) -> d
             "error": "No user answer provided. Ask again.",
         }
 
-    # All data and appointment tools require a date.
+    #7: Das Datum aus den Tool-Argumenten lesen.
     date = arguments.get("date")
-    if not isinstance(date, str) or not date:
-        raise ValueError("The date must be a string.")
+
+    #7: Nur Tools, die ein Datum benoetigen, werden darauf geprueft.
+    #7: list_notes, get_note und ask_user benoetigen kein Datum.
+    if tool_name in {
+        "get_calendar",
+        "get_weather",
+        "get_transit",
+        "create_appointment",
+    }:
+        if not isinstance(date, str):
+            raise ValueError("The date must be a string.")
 
     if tool_name == "get_calendar":
         result = get_calendar(date, base_url)
@@ -59,7 +69,15 @@ def _execute_tool_unchecked(tool_name: str, arguments: dict, base_url: str) -> d
             arguments["end"],
             arguments["title"],
             end_date=arguments.get("end_date"),
-        )
+        )   
+    #7: Die Notizliste ohne weitere Parameter abrufen.
+    elif tool_name == "list_notes":
+        return list_notes(base_url)
+
+    #7: Eine einzelne Notiz anhand ihrer ID laden.
+    elif tool_name == "get_note":
+        return get_note(arguments["note_id"], base_url)
+
     else:
         raise ValueError("Unknown tool: " + tool_name)
 
